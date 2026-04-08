@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+
+{% block title %}Gestión de Pedidos - Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-card { transition: all 0.3s; border-left: 4px solid; }
+    .order-pendiente { border-left-color: #ffc107; }
+    .order-procesando { border-left-color: #0dcaf0; }
+    .order-enviado { border-left-color: #0d6efd; }
+    .order-completado { border-left-color: #198754; }
+    .order-cancelado { border-left-color: #dc3545; }
+    .status-badge { font-size: 0.8em; padding: 0.4em 0.8em; }
+    .order-products { max-height: 200px; overflow-y: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="display-6"><i class="fas fa-shopping-cart text-primary"></i> Gestión de Pedidos</h1>
+                    <p class="text-muted">Panel administrativo de SYSTEMPLANT</p>
+                </div>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Volver
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white shadow-sm">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div><h6>Total Ventas</h6><h3>${{ "%.2f"|format(pedidos|sum(attribute='costo_total')) }}</h3></div>
+                    <i class="fas fa-dollar-sign fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white shadow-sm">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div><h6>Completados</h6><h3>{{ pedidos|selectattr('estado_pedido', 'equalto', 'completado')|list|length }}</h3></div>
+                    <i class="fas fa-check-circle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-white shadow-sm">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div><h6>Pendientes</h6><h3>{{ pedidos|selectattr('estado_pedido', 'equalto', 'pendiente')|list|length }}</h3></div>
+                    <i class="fas fa-clock fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-danger text-white shadow-sm">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div><h6>Cancelados</h6><h3>{{ pedidos|selectattr('estado_pedido', 'equalto', 'cancelado')|list|length }}</h3></div>
+                    <i class="fas fa-times-circle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body row">
+            <div class="col-md-4 mb-2">
+                <label class="form-label small fw-bold">Filtrar por Estado:</label>
+                <select class="form-select" id="filterStatus" onchange="filtrarPedidos()">
+                    <option value="todos" {% if estado == 'todos' %}selected{% endif %}>Todos los estados</option>
+                    {% for est in ['pendiente', 'procesando', 'enviado', 'completado', 'cancelado'] %}
+                    <option value="{{ est }}" {% if estado == est %}selected{% endif %}>{{ est|capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 mb-2">
+                <label class="form-label small fw-bold">Buscar Pedido:</label>
+                <input type="text" class="form-control" id="searchInput" onkeyup="buscarPedidos()" placeholder="ID, cliente o producto...">
+            </div>
+            <div class="col-md-2 d-flex align-items-end mb-2">
+                <button class="btn btn-secondary w-100" onclick="location.href='{{ url_for('main.admin_pedidos') }}'">
+                    <i class="fas fa-redo"></i> Limpiar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="pedidosTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Referencia</th>
+                            <th>Fecha</th>
+                            <th>Detalles del Pedido</th>
+                            <th>Total</th>
+                            <th>Estado (Acción)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pedido in pedidos %}
+                        <tr class="order-card order-{{ pedido.estado_pedido }}">
+                            <td><span class="fw-bold text-muted">#{{ (pedido._id|string)[-6:] }}</span></td>
+                            <td>
+                                <div class="d-flex flex-column">
+                                    <small>{{ pedido.fecha_orden.strftime('%d/%m/%Y') }}</small>
+                                    <small class="text-muted">{{ pedido.fecha_orden.strftime('%H:%M') }}</small>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="order-products">
+                                    {% for detalle in pedido.detalles %}
+                                    <div class="mb-1 border-bottom pb-1">
+                                        <i class="fas fa-leaf text-success me-1 small"></i>
+                                        <span class="small fw-bold">{{ detalle.nombre_planta }}</span>
+                                        <br>
+                                        <small class="text-muted">
+                                            Cant: {{ detalle.cantidad }} | 
+                                            {% if detalle.precio_en_compra %}${{ "%.2f"|format(detalle.precio_en_compra) }}
+                                            {% elif detalle.precio %}${{ "%.2f"|format(detalle.precio) }}
+                                            {% else %}<span class="text-danger">N/A</span>{% endif %}
+                                        </small>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </td>
+                            <td><span class="badge bg-dark fs-6">${{ "%.2f"|format(pedido.costo_total) }}</span></td>
+                            <td>
+                                <select class="form-select form-select-sm border-primary" 
+                                        style="width: 140px;"
+                                        onchange="actualizarEstadoPedido('{{ pedido._id|string }}', this.value)">
+                                    {% for opt in ['pendiente', 'procesando', 'enviado', 'completado', 'cancelado'] %}
+                                    <option value="{{ opt }}" {% if pedido.estado_pedido == opt %}selected{% endif %}>{{ opt|capitalize }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+function actualizarEstadoPedido(pedidoId, nuevoEstado) {
+    Swal.fire({
+        title: '¿Cambiar estado?',
+        text: `Se actualizará el pedido a: ${nuevoEstado.toUpperCase()}`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#0d6efd',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Sí, actualizar',
+        cancelButtonText: 'Cancelar'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            // CORRECCIÓN: La ruta según tu error es 'main.actualizar_estado_pedido'
+            const url = `/admin/pedido/${pedidoId}/actualizar-estado`;
+
+            fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ estado: nuevoEstado })
+            })
+            .then(response => {
+                if (!response.ok) throw new Error('Servidor no responde');
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({ icon: 'success', title: '¡Actualizado!', timer: 1000, showConfirmButton: false })
+                    .then(() => location.reload());
+                } else {
+                    Swal.fire('Error', data.message || 'Error desconocido', 'error');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                Swal.fire('Error crítico', 'No se pudo contactar con el servidor.', 'error');
+            });
+        } else {
+            location.reload(); 
+        }
+    });
+}
+
+function filtrarPedidos() {
+    const estado = document.getElementById('filterStatus').value;
+    const baseUrl = "{{ url_for('main.admin_pedidos') }}"; // Se cambió a main.admin_pedidos
+    window.location.href = estado === 'todos' ? baseUrl : `${baseUrl}?estado=${estado}`;
+}
+
+function buscarPedidos() {
+    const input = document.getElementById('searchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('#pedidosTable tbody tr');
+    rows.forEach(row => {
+        row.style.display = row.innerText.toLowerCase().includes(input) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

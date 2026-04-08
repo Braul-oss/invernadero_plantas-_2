@@ -1,0 +1,205 @@
+{% extends "tienda/base.html" %}
+
+{% block title %}Finalizar Compra - Tienda{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="mb-4">
+            <i class="fas fa-check-circle text-success"></i> Finalizar Compra
+        </h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb bg-light p-3 rounded shadow-sm">
+                <li class="breadcrumb-item"><a href="{{ url_for('tienda.tienda_index') }}" class="text-success">Tienda</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('tienda.ver_carrito') }}" class="text-success">Carrito</a></li>
+                <li class="breadcrumb-item active">Confirmación de Pago</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form id="checkout-form" method="POST" action="{{ url_for('tienda.checkout') }}">
+            <div class="card border-0 shadow-sm mb-4" style="border-radius: 15px;">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 text-success">
+                        <i class="fas fa-shipping-fast"></i> Datos de Envío
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nombre completo *</label>
+                            <input type="text" class="form-control" name="nombre" 
+                                   value="{{ current_user.nombre if current_user.is_authenticated else '' }}" 
+                                   placeholder="Ej: Rafael Jiménez" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Teléfono *</label>
+                            <input type="tel" class="form-control" name="telefono_contacto" 
+                                   value="{{ current_user.telefono if current_user.is_authenticated else '' }}" 
+                                   placeholder="Ej: 7221234567" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Dirección completa *</label>
+                        <textarea class="form-control" name="direccion_envio" rows="3" required 
+                                  placeholder="Calle, número, colonia, código postal y ciudad">{% if current_user.is_authenticated and current_user.direccion %}{{ current_user.direccion }}{% endif %}</textarea>
+                    </div>
+                    
+                    <div class="mb-0">
+                        <label class="form-label fw-bold">Notas del pedido (opcional)</label>
+                        <textarea class="form-control" name="notas_pedido" rows="2" 
+                                  placeholder="Ej: Tocar el timbre fuerte, dejar en recepción..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4" style="border-radius: 15px;">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0 text-success">
+                        <i class="fas fa-wallet"></i> Método de Pago
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <div class="p-3 bg-light rounded border border-warning mb-3">
+                                <small class="text-dark">
+                                    <i class="fas fa-info-circle text-warning"></i> 
+                                    <strong>Modo Demo:</strong> No se realizará ningún cargo real. El pedido se guardará en tu historial.
+                                </small>
+                            </div>
+                            <label class="form-label fw-bold">Selecciona una opción *</label>
+                            <select class="form-select" name="metodo_pago" required>
+                                <option value="" selected disabled>Elegir...</option>
+                                <option value="tarjeta">Tarjeta (Simulado)</option>
+                                <option value="paypal">PayPal (Simulado)</option>
+                                <option value="transferencia">Transferencia Bancaria</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-grid gap-2 d-md-flex mb-5">
+                <a href="{{ url_for('tienda.ver_carrito') }}" class="btn btn-outline-secondary px-4">
+                    <i class="fas fa-arrow-left"></i> Regresar al carrito
+                </a>
+                <button type="submit" class="btn btn-success btn-lg px-5 shadow" id="btn-confirmar">
+                    <i class="fas fa-lock"></i> Finalizar y Pagar ${{ "%.2f"|format(total) }}
+                </button>
+            </div>
+        </form>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm sticky-top" style="top: 20px; border-radius: 15px;">
+            <div class="card-header bg-success text-white py-3" style="border-radius: 15px 15px 0 0;">
+                <h5 class="mb-0"><i class="fas fa-receipt"></i> Tu Pedido</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    {% for item in plantas_carrito %}
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="flex-shrink-0">
+                            {% if item.imagen_url %}
+                            <img src="{{ item.imagen_url }}" class="rounded" style="width: 50px; height: 50px; object-fit: cover;">
+                            {% else %}
+                            <div class="bg-light rounded d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                                <i class="fas fa-leaf text-success opacity-50"></i>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="mb-0 small fw-bold">{{ item.nombre }}</h6>
+                            <small class="text-muted">Cant: {{ item.cantidad }}</small>
+                        </div>
+                        <div class="text-end">
+                            <span class="small fw-bold">${{ "%.2f"|format(item.total_item) }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <hr>
+
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Subtotal</span>
+                    <span>${{ "%.2f"|format(subtotal) }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">IVA (12%)</span>
+                    <span>${{ "%.2f"|format(iva) }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span class="text-muted">Envío</span>
+                    <span class="{% if envio == 0 %}text-success fw-bold{% endif %}">
+                        {{ '$' + "%.2f"|format(envio) if envio > 0 else 'Gratis' }}
+                    </span>
+                </div>
+                
+                <div class="d-flex justify-content-between h4 fw-bold text-success mt-3 mb-0">
+                    <span>Total</span>
+                    <span>${{ "%.2f"|format(total) }}</span>
+                </div>
+
+                <div class="mt-4 p-3 bg-light rounded text-center" style="font-size: 0.8rem;">
+                    <p class="mb-0 text-muted"><i class="fas fa-shield-alt"></i> Transacción protegida con cifrado SSL</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    $('#checkout-form').on('submit', function(e) {
+        e.preventDefault();
+        const form = this;
+
+        Swal.fire({
+            title: '¿Confirmar compra?',
+            text: "Se generará tu pedido de plantas por un total de ${{ '%.2f'|format(total) }}",
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#198754',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Sí, realizar pedido',
+            cancelButtonText: 'Revisar datos'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Bloqueamos el botón para evitar duplicados
+                $('#btn-confirmar').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Procesando...');
+                form.submit();
+            }
+        });
+    });
+
+    // Cargar SweetAlert si no existe
+    if (typeof Swal === 'undefined') {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/sweetalert2@11';
+        document.head.appendChild(script);
+    }
+});
+</script>
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #198754;
+        box-shadow: 0 0 0 0.25rem rgba(25, 135, 84, 0.15);
+    }
+    .breadcrumb-item + .breadcrumb-item::before {
+        content: "\f105";
+        font-family: "Font Awesome 5 Free";
+        font-weight: 900;
+        color: #6c757d;
+    }
+    .sticky-top { z-index: 1010; }
+</style>
+{% endblock %}
